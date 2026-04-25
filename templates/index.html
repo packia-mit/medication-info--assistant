@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Medication Info Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* ── Dark Mode ── */
+    body.dark { background: #0f172a; color: #e2e8f0; }
+    body.dark .card { background: #1e293b; box-shadow: 0 2px 12px rgba(0,0,0,0.4); }
+    body.dark .search-box input { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+    body.dark .search-box input:focus { border-color: #60a5fa; }
+    body.dark .suggestions span { background: #1e3a5f; color: #93c5fd; }
+    body.dark .suggestions span:hover { background: #1e4a7a; }
+    body.dark .lang-block.en { background: #1a2e4a; border-left-color: #60a5fa; }
+    body.dark .lang-block.ta { background: #2d1a2e; border-left-color: #f472b6; }
+    body.dark .lang-block p,
+    body.dark .lang-block ul { color: #cbd5e1; }
+    body.dark .section-title { color: #64748b; }
+    body.dark .category-badge { background: #0c4a6e; color: #7dd3fc; }
+    body.dark .lang-en { background: #1e3a5f; color: #93c5fd; }
+    body.dark .lang-ta { background: #4a1942; color: #f9a8d4; }
+    body.dark .disclaimer { color: #475569; }
+    body.dark .error-msg { background: #2d2000; border-color: #854d0e; color: #fbbf24; }
+    body.dark header p { color: #94a3b8; }
+    body.dark header .sub { color: #64748b; }
+    body.dark #loading { color: #60a5fa; }
+
+    /* ── Toggle Button ── */
+    .top-bar {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 16px;
+    }
+
+    .toggle-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      border: 2px solid #cdd8e3;
+      border-radius: 24px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #555;
+      transition: all 0.2s;
+    }
+
+    .toggle-btn:hover { border-color: #2c7be5; color: #2c7be5; }
+
+    body.dark .toggle-btn { border-color: #334155; color: #94a3b8; }
+    body.dark .toggle-btn:hover { border-color: #60a5fa; color: #60a5fa; }
+
+    .toggle-icon { font-size: 1rem; }
+
+    /* ── Switch ── */
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #cdd8e3;
+      border-radius: 20px;
+      transition: background 0.3s;
+    }
+
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+    }
+
+    input:checked + .slider { background: #2c7be5; }
+    input:checked + .slider::before { transform: translateX(16px); }
+
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 2rem; color: #2c7be5; }
+    header p { color: #666; margin-top: 6px; font-size: 0.95rem; }
+    header .sub { font-size: 0.85rem; color: #999; margin-top: 4px; }
+
+    .search-box {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 580px;
+      margin-bottom: 16px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #cdd8e3;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.3s, color 0.3s;
+    }
+
+    .search-box input:focus { border-color: #2c7be5; }
+
+    .search-box button {
+      padding: 12px 20px;
+      background: #2c7be5;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .search-box button:hover { background: #1a63c5; }
+
+    .suggestions {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 28px;
+      text-align: center;
+      max-width: 580px;
+    }
+
+    .suggestions span {
+      display: inline-block;
+      background: #e2ecf9;
+      color: #2c7be5;
+      border-radius: 20px;
+      padding: 3px 10px;
+      margin: 3px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .suggestions span:hover { background: #c5d9f5; }
+
+    #result { width: 100%; max-width: 860px; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-header h2 { font-size: 1.4rem; color: #2c7be5; margin-bottom: 4px; }
+
+    .category-badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 20px;
+    }
+
+    .lang-badge { display: flex; gap: 6px; }
+
+    .lang-badge span {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .lang-en { background: #dbeafe; color: #1e40af; }
+    .lang-ta { background: #fce7f3; color: #9d174d; }
+
+    .section { margin-bottom: 22px; }
+
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #888;
+      margin-bottom: 10px;
+    }
+
+    .bilingual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) { .bilingual { grid-template-columns: 1fr; } }
+
+    .lang-block { border-radius: 8px; padding: 12px 14px; }
+    .lang-block.en { background: #f0f6ff; border-left: 3px solid #2c7be5; }
+    .lang-block.ta { background: #fff0f7; border-left: 3px solid #e879a0; }
+
+    .lang-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .lang-block.en .lang-label { color: #2c7be5; }
+    .lang-block.ta .lang-label { color: #e879a0; }
+
+    .lang-block p { line-height: 1.6; color: #444; font-size: 0.92rem; }
+    .lang-block ul { padding-left: 16px; color: #444; }
+    .lang-block ul li { margin-bottom: 5px; line-height: 1.5; font-size: 0.92rem; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .tag.uses       { background: #d4edda; color: #155724; }
+    .tag.side       { background: #fff3cd; color: #856404; }
+    .tag.precaution { background: #f8d7da; color: #721c24; }
+
+    .error-msg {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 8px;
+      padding: 16px;
+      color: #856404;
+      text-align: center;
+    }
+
+    .disclaimer {
+      font-size: 0.78rem;
+      color: #aaa;
+      text-align: center;
+      margin-top: 32px;
+      max-width: 580px;
+    }
+
+    #loading { display: none; color: #2c7be5; font-size: 0.95rem; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <button class="toggle-btn" onclick="toggleDark()" aria-label="Toggle dark mode">
+      <span class="toggle-icon" id="toggleIcon">🌙</span>
+      <span id="toggleLabel">Dark Mode</span>
+      <label class="switch">
+        <input type="checkbox" id="darkToggle" onchange="toggleDark()">
+        <span class="slider"></span>
+      </label>
+    </button>
+  </div>
+
+  <header>
+    <h1>💊 Medication Info Assistant</h1>
+    <p>Type a medicine name to learn what it's for, its side effects, and precautions.</p>
+    <p class="sub">மருந்தின் பெயரை தட்டச்சு செய்து அதன் பயன்கள், பக்க விளைவுகள் மற்றும் முன்னெச்சரிக்கைகளை அறியுங்கள்.</p>
+  </header>
+
+  <div class="search-box">
+    <input
+      type="text"
+      id="searchInput"
+      placeholder="e.g. Ibuprofen, Paracetamol..."
+      autocomplete="off"
+      list="med-list"
+      aria-label="Medication name"
+    />
+    <datalist id="med-list">
+      {% for name in suggestions %}
+      <option value="{{ name }}">
+      {% endfor %}
+    </datalist>
+    <button onclick="doSearch()">Search</button>
+  </div>
+
+  <div class="suggestions">
+    Try:
+    {% for name in suggestions[:6] %}
+    <span onclick="quickSearch('{{ name }}')">{{ name }}</span>
+    {% endfor %}
+  </div>
+
+  <div id="loading">Looking up medication info... / மருந்து தகவல் தேடுகிறது...</div>
+  <div id="result"></div>
+
+  <p class="disclaimer">
+    ⚠️ This tool is for informational purposes only and does not replace professional medical advice.
+    Always consult a qualified healthcare provider before starting or stopping any medication.<br><br>
+    இந்த கருவி தகவல் நோக்கங்களுக்காக மட்டுமே. எந்த மருந்தையும் தொடங்குவதற்கு அல்லது நிறுத்துவதற்கு முன் தகுதிவாய்ந்த மருத்துவரை அணுகவும்.
+  </p>
+
+  <script>
+    const checkbox = document.getElementById('darkToggle');
+    const icon = document.getElementById('toggleIcon');
+    const label = document.getElementById('toggleLabel');
+
+    // Restore preference
+    if (localStorage.getItem('darkMode') === 'true') {
+      document.body.classList.add('dark');
+      checkbox.checked = true;
+      icon.textContent = '☀️';
+      label.textContent = 'Light Mode';
+    }
+
+    function toggleDark() {
+      const isDark = document.body.classList.toggle('dark');
+      checkbox.checked = isDark;
+      icon.textContent = isDark ? '☀️' : '🌙';
+      label.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      localStorage.setItem('darkMode', isDark);
+    }
+
+    document.getElementById('searchInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') doSearch();
+    });
+
+    function quickSearch(name) {
+      document.getElementById('searchInput').value = name;
+      doSearch();
+    }
+
+    function bilingualBlock(enContent, taContent, isList) {
+      const enHtml = isList
+        ? `<ul>${enContent.map(i => `<li>${i}</li>`).join('')}</ul>`
+        : `<p>${enContent}</p>`;
+      const taHtml = isList
+        ? `<ul>${taContent.map(i => `<li>${i}</li>`).join('')}</ul>`
+        : `<p>${taContent}</p>`;
+
+      return `
+        <div class="bilingual">
+          <div class="lang-block en">
+            <div class="lang-label">English</div>
+            ${enHtml}
+          </div>
+          <div class="lang-block ta">
+            <div class="lang-label">தமிழ்</div>
+            ${taHtml}
+          </div>
+        </div>`;
+    }
+
+    async function doSearch() {
+      const query = document.getElementById('searchInput').value.trim();
+      if (!query) return;
+
+      const resultDiv = document.getElementById('result');
+      const loading = document.getElementById('loading');
+
+      resultDiv.innerHTML = '';
+      loading.style.display = 'block';
+
+      try {
+        const res = await fetch(`/search?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        loading.style.display = 'none';
+
+        if (data.error) {
+          resultDiv.innerHTML = `<div class="error-msg">${data.error}</div>`;
+          return;
+        }
+
+        resultDiv.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>${data.name}</h2>
+                ${data.category ? `<span class="category-badge">${data.category}</span>` : ''}
+              </div>
+              <div class="lang-badge">
+                <span class="lang-en">English</span>
+                <span class="lang-ta">தமிழ்</span>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-title">What it's used for / பயன்கள்</div>
+              <span class="tag uses">Uses / பயன்கள்</span>
+              ${bilingualBlock(data.uses.en, data.uses.ta, false)}
+            </div>
+
+            <div class="section">
+              <div class="section-title">Common Side Effects / பக்க விளைவுகள்</div>
+              <span class="tag side">Side Effects / பக்க விளைவுகள்</span>
+              ${bilingualBlock(data.side_effects.en, data.side_effects.ta, true)}
+            </div>
+
+            <div class="section">
+              <div class="section-title">Precautions / முன்னெச்சரிக்கைகள்</div>
+              <span class="tag precaution">Precautions / முன்னெச்சரிக்கைகள்</span>
+              ${bilingualBlock(data.precautions.en, data.precautions.ta, true)}
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        loading.style.display = 'none';
+        resultDiv.innerHTML = `<div class="error-msg">Something went wrong. Please try again.</div>`;
+      }
+    }
+  </script>
+
+</body>
+</html>
